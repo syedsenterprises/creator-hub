@@ -1,0 +1,167 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background: #c7d2fe;
+    color: #0f172a;
+  }
+
+  :focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-ink;
+    text-wrap: balance;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .page-wrap {
+    @apply mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8;
+  }
+
+  .page-title {
+    @apply text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[30px];
+  }
+
+  .page-subtitle {
+    @apply mt-1 text-sm text-muted;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-muted;
+  }
+
+  .surface-card {
+    @apply rounded-card border border-line/90 bg-surface shadow-card;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .input-base {
+    @apply h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink shadow-[0_1px_1px_rgba(15,23,42,.02)] transition placeholder:text-slate-400 hover:border-slate-300 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:bg-slate-50;
+  }
+
+  .label-text {
+    @apply mb-1.5 block text-xs font-medium text-slate-600;
+  }
+
+  .table-th {
+    @apply whitespace-nowrap border-b border-line bg-slate-50/60 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted;
+  }
+
+  .table-td {
+    @apply border-b border-line/70 px-3 py-3 text-[13px] text-slate-700;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border border-line bg-white px-2 py-1 text-[11px] font-medium text-slate-600;
+  }
+
+  .link {
+    @apply text-accent underline-offset-4 transition hover:text-accent-hover hover:underline;
+  }
+
+  .skeleton {
+    @apply rounded-md bg-gradient-to-r from-slate-100 via-slate-200/70 to-slate-100 bg-[length:800px_100%] animate-shimmer;
+  }
+
+  .print-area {
+    color: #0f172a;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .thin-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

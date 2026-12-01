@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="Abstract indigo placeholder artwork">
+  <defs>
+    <linearGradient id="bg8" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E0E7FF"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="g8" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3730A3"/>
+      <stop offset="1" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="soft8" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#A5B4FC" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#6366F1" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg8)"/>
+  <circle cx="344" cy="136" r="176" fill="url(#g8)" opacity="0.92"/>
+  <circle cx="572" cy="216" r="131" fill="url(#soft8)"/>
+  <path d="M0 360 C 160 300, 300 420, 460 350 S 700 280, 800 340 L800 450 L0 450 Z" fill="#3730A3" opacity="0.13"/>
+  <path d="M0 400 C 180 340, 340 450, 520 380 S 720 330, 800 380 L800 450 L0 450 Z" fill="#3730A3" opacity="0.10"/>
+  <g opacity="0.5" fill="none" stroke="#3730A3" stroke-width="1.5">
+    <circle cx="572" cy="216" r="161"/>
+    <circle cx="572" cy="216" r="201"/>
+    <circle cx="572" cy="216" r="241"/>
+  </g>
+  <circle cx="376" cy="348" r="14" fill="#6366F1" opacity="0.85"/>
+  <circle cx="430" cy="308" r="7" fill="#3730A3" opacity="0.6"/>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="Abstract lime placeholder artwork">
+  <defs>
+    <linearGradient id="bg7" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ECFCCB"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="g7" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4D7C0F"/>
+      <stop offset="1" stop-color="#84CC16"/>
+    </linearGradient>
+    <linearGradient id="soft7" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#BEF264" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#84CC16" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg7)"/>
+  <circle cx="316" cy="114" r="159" fill="url(#g7)" opacity="0.92"/>
+  <circle cx="383" cy="129" r="114" fill="url(#soft7)"/>
+  <path d="M0 360 C 160 300, 300 420, 460 350 S 700 280, 800 340 L800 450 L0 450 Z" fill="#4D7C0F" opacity="0.13"/>
+  <path d="M0 400 C 180 340, 340 450, 520 380 S 720 330, 800 380 L800 450 L0 450 Z" fill="#4D7C0F" opacity="0.10"/>
+  <g opacity="0.5" fill="none" stroke="#4D7C0F" stroke-width="1.5">
+    <circle cx="383" cy="129" r="144"/>
+    <circle cx="383" cy="129" r="184"/>
+    <circle cx="383" cy="129" r="224"/>
+  </g>
+  <circle cx="329" cy="367" r="14" fill="#84CC16" opacity="0.85"/>
+  <circle cx="383" cy="327" r="7" fill="#4D7C0F" opacity="0.6"/>
+</svg>
