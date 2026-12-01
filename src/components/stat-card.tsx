@@ -56,7 +56,7 @@ export function StatCard({
               {Math.abs(delta).toFixed(1)}%
             </span>
           ) : null}
-          {sub ? <span className="truncate text-[11px] text-muted">{sub}</span> : null}
+          {sub ? <span className="text-[11px] leading-tight text-muted">{sub}</span> : null}
         </div>
         {spark && spark.length > 1 ? (
           <Sparkline values={spark} color={sparkColor} width={64} height={22} className="shrink-0" />
