@@ -1,7 +1,24 @@
 {
   "name": "creator-hub",
   "version": "0.1.0",
-  "private": true,
+  "description": "Creator Hub — a free, open-source, all-in-one command center for creators: deals, revenue, claims, content, link cards, and donations. No backend, no accounts, no tracking.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/syedsenterprises/creator-hub.git"
+  },
+  "homepage": "https://github.com/syedsenterprises/creator-hub#readme",
+  "bugs": {
+    "url": "https://github.com/syedsenterprises/creator-hub/issues"
+  },
+  "keywords": [
+    "creator",
+    "creator-economy",
+    "link-in-bio",
+    "sponsorship",
+    "open-source",
+    "nextjs"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",

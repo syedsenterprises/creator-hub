@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an idea for Creator Hub
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Who it helps and in what situation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should it do?
+      description: A short description of the feature as you imagine it.
+    validations:
+      required: true
+  - type: checkboxes
+    id: free
+    attributes:
+      label: Free and open
+      description: Creator Hub stays free — no paid services, no accounts, no tracking.
+      options:
+        - label: This feature can work without any paid service or API key
+          required: true

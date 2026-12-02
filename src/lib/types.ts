@@ -39,6 +39,22 @@ export interface Workspace {
   demoLoaded: boolean;
   brandKit: BrandKit;
   presetLabel: string;
+  /** GitHub username that receives donations via GitHub Sponsors. */
+  sponsorHandle: string;
+}
+
+/** A single card on the creator's public links page (/creator). */
+export interface LinkCard {
+  id: string;
+  workspaceId: string;
+  title: string;
+  url: string;
+  description: string;
+  platform: Platform;
+  sortOrder: number;
+  visible: boolean;
+  clickCount: number;
+  createdAt: string;
 }
 
 export interface User {
@@ -389,6 +405,7 @@ export interface AppState {
   jobs: RepurposeJob[];
   outputs: RepurposeOutput[];
   activities: ActivityEvent[];
+  links: LinkCard[];
 }
 
 export interface NextAction {

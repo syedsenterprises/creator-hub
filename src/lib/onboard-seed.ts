@@ -161,6 +161,7 @@ export function buildStarterWorkspace(input: StarterInput): StarterBundle {
     createdAt: now.toISOString(),
     tagline: `${input.presetLabel || "Creator"} workspace`,
     demoLoaded: input.loadDemoData,
+    sponsorHandle: "syedsenterprises",
     brandKit: {
       accentColor: accent,
       font: "Inter",

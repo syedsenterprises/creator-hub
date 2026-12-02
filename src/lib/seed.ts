@@ -15,6 +15,7 @@ import type {
   Deliverable,
   Invoice,
   License,
+  LinkCard,
   MetricDaily,
   RepurposeJob,
   RepurposeOutput,
@@ -25,7 +26,7 @@ import type {
   Workspace,
 } from "./types";
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 function pad(n: number) {
   return String(n).padStart(3, "0");
@@ -281,6 +282,7 @@ function baseWorkspace(
     demoLoaded: true,
     brandKit: { accentColor, font: "Inter", logoText },
     presetLabel,
+    sponsorHandle: "syedsenterprises",
   };
 }
 
@@ -333,6 +335,56 @@ function addUsage(
     startDate,
     endDate: null,
     status: "active",
+  });
+}
+
+function makeLinkCard(
+  wsId: string,
+  id: string,
+  title: string,
+  url: string,
+  description: string,
+  platform: LinkCard["platform"],
+  sortOrder: number,
+  clickCount: number,
+): LinkCard {
+  return {
+    id,
+    workspaceId: wsId,
+    title,
+    url,
+    description,
+    platform,
+    sortOrder,
+    visible: true,
+    clickCount,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+interface SeedLinkInput {
+  title: string;
+  url: string;
+  description: string;
+  platform: LinkCard["platform"];
+  clickCount?: number;
+}
+
+function seedLinks(b: Builder, wsId: string, prefix: string, cards: SeedLinkInput[]) {
+  cards.forEach((card, index) => {
+    push(
+      b.state.links,
+      makeLinkCard(
+        wsId,
+        `${prefix}-link-${index + 1}`,
+        card.title,
+        card.url,
+        card.description,
+        card.platform,
+        index,
+        card.clickCount ?? 0,
+      ),
+    );
   });
 }
 
@@ -826,6 +878,12 @@ function buildMaya(b: Builder) {
   activity(b, ws.id, "Content ID claim received from AudioNetwork", at(b.now, -2, 8), "claim_received", undefined, claim.id);
   activity(b, ws.id, "Repurpose job completed — 5 clips", at(b.now, -3, 9), "job_completed");
 
+  seedLinks(b, ws.id, "m", [
+    { title: "Latest video", url: "https://www.youtube.com/@mayachen", description: "Watch the newest review", platform: "youtube", clickCount: 184 },
+    { title: "TikTok", url: "https://www.tiktok.com/@mayachen", description: "Shorts and quick takes", platform: "tiktok", clickCount: 96 },
+    { title: "Instagram", url: "https://www.instagram.com/mayachen", description: "Behind the scenes", platform: "instagram", clickCount: 61 },
+  ]);
+
   autoLicenses(b, ws.id, "m");
 }
 
@@ -1098,6 +1156,12 @@ function buildDiego(b: Builder) {
   activity(b, ws.id, "Fintool issue delivered", at(b.now, -3, 17), "deliverable_delivered", fintool.id);
   activity(b, ws.id, "Fintool invoice sent", at(b.now, -3, 9), "invoice_sent", fintool.id);
   activity(b, ws.id, "Repurpose job ready for review — Ep. 42", at(b.now, -1, 15), "job_review");
+
+  seedLinks(b, ws.id, "d", [
+    { title: "Read the newsletter", url: "https://thequietportfolio.beehiiv.com", description: "The Quiet Portfolio — weekly, no hype", platform: "beehiiv", clickCount: 212 },
+    { title: "Listen on Spotify", url: "https://open.spotify.com/search/The%20Quiet%20Portfolio", description: "The podcast version of each issue", platform: "spotify", clickCount: 88 },
+    { title: "YouTube", url: "https://www.youtube.com/@quietportfolio", description: "Charts, explained on camera", platform: "youtube", clickCount: 47 },
+  ]);
 
   autoLicenses(b, ws.id, "d");
 }
@@ -1451,6 +1515,12 @@ function buildAria(b: Builder) {
   activity(b, ws.id, "Twitch mute claim resolved", at(b.now, -10, 11), "claim_resolved", undefined, claim2.id);
   activity(b, ws.id, "Repurpose job completed — 5 clips", at(b.now, -1, 1), "job_completed");
 
+  seedLinks(b, ws.id, "a", [
+    { title: "Watch live on Twitch", url: "https://www.twitch.tv/pixelwitch", description: "Cozy chaos, boss fights, indie games", platform: "twitch", clickCount: 342 },
+    { title: "YouTube", url: "https://www.youtube.com/@pixelwitch", description: "VODs and highlights", platform: "youtube", clickCount: 129 },
+    { title: "Wishlist Northlight on Steam", url: "https://store.steampowered.com/search/?term=Northlight", description: "Our indie game — wishlist it", platform: "steam", clickCount: 76 },
+  ]);
+
   autoLicenses(b, ws.id, "a");
 }
 
@@ -1480,6 +1550,7 @@ export function buildInitialState(): AppState {
     jobs: [],
     outputs: [],
     activities: [],
+    links: [],
   };
   const builder: Builder = { now, state };
   buildMaya(builder);

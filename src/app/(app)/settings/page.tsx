@@ -6,33 +6,41 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Ban,
+  Bot,
   Check,
   Database,
+  Download,
+  Heart,
   KeyRound,
   Link2,
   Palette,
+  Play,
   Plug,
   RotateCcw,
   Save,
   ShieldCheck,
   Sparkles,
+  Upload,
   UserRound,
   Wand2,
+  Zap,
 } from "lucide-react";
 import { PageHeader, EmptyState, Divider, MetaRow } from "@/components/ui/misc";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input, Select, Field } from "@/components/ui/input";
+import { Input, Select, Field, Toggle } from "@/components/ui/input";
 import { Modal, ConfirmDialog } from "@/components/ui/dialog";
 import { PlatformMark } from "@/components/platform";
-import { useStore } from "@/lib/store";
+import { normalizeBackup, useStore } from "@/lib/store";
+import { loadAgentSettings, saveAgentSettings, type AgentSettings } from "@/lib/agent-settings";
+import { nextActions, weeklyDigest, type Digest } from "@/lib/rules";
 import {
   CHANNEL_CATALOG,
   CREATOR_TYPES,
   PLATFORMS,
 } from "@/lib/domain";
-import { compactNumber, formatDate, initials } from "@/lib/format";
+import { compactNumber, downloadFile, formatDate, initials } from "@/lib/format";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import type { BrandKit, Channel, CreatorType, Platform } from "@/lib/types";
@@ -58,6 +66,7 @@ const FONTS: BrandKit["font"][] = ["Inter", "Space Grotesk", "DM Sans", "Sora"];
 export default function SettingsPage() {
   const router = useRouter();
   const {
+    state,
     workspace,
     scope,
     updateWorkspace,
@@ -65,6 +74,7 @@ export default function SettingsPage() {
     connectChannel,
     disconnectChannel,
     resetDemo,
+    replaceState,
   } = useStore();
 
   const [profile, setProfile] = useState({
@@ -87,6 +97,11 @@ export default function SettingsPage() {
   });
   const [disconnectTarget, setDisconnectTarget] = useState<Channel | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [sponsor, setSponsor] = useState(workspace.sponsorHandle ?? "syedsenterprises");
+  const [sponsorError, setSponsorError] = useState("");
+  const [agentSettings, setAgentSettings] = useState<AgentSettings>(() => loadAgentSettings());
+  const [digest, setDigest] = useState<Digest | null>(null);
+  const [importError, setImportError] = useState("");
 
   useEffect(() => {
     setProfile({
@@ -99,7 +114,9 @@ export default function SettingsPage() {
     setBrand({ ...workspace.brandKit });
     setBrandDirty(false);
     setProfileError("");
-  }, [workspace.id, workspace.name, workspace.creatorType, workspace.currency, workspace.timezone, workspace.tagline, workspace.brandKit]);
+    setSponsor(workspace.sponsorHandle ?? "syedsenterprises");
+    setSponsorError("");
+  }, [workspace.id, workspace.name, workspace.creatorType, workspace.currency, workspace.timezone, workspace.tagline, workspace.brandKit, workspace.sponsorHandle]);
 
   const availablePlatforms = useMemo(
     () => (Object.keys(PLATFORMS) as Platform[]).filter((platform) => !scope.channels.some((channel) => channel.platform === platform)),
@@ -165,6 +182,60 @@ export default function SettingsPage() {
     toast({ title: "Brand kit saved", description: "New Studio jobs will pick up these styles." });
   };
 
+  const saveSponsor = () => {
+    const handle = sponsor.trim();
+    if (!/^[a-zA-Z0-9]([a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(handle)) {
+      setSponsorError("Enter a valid GitHub username — letters, numbers and hyphens only.");
+      return;
+    }
+    updateWorkspace({ sponsorHandle: handle });
+    setSponsorError("");
+    toast({ title: "Support link saved", description: `Donations now point to github.com/sponsors/${handle}.` });
+  };
+
+  const updateAgentSetting = (next: AgentSettings) => {
+    setAgentSettings(next);
+    saveAgentSettings(next);
+  };
+
+  const setHelper = (key: keyof AgentSettings["helpers"], value: boolean) =>
+    updateAgentSetting({ ...agentSettings, helpers: { ...agentSettings.helpers, [key]: value } });
+
+  const setAutomation = (key: keyof AgentSettings["automations"], value: boolean) =>
+    updateAgentSetting({ ...agentSettings, automations: { ...agentSettings.automations, [key]: value } });
+
+  const runDigest = () => {
+    const actions = nextActions(scope);
+    setDigest(weeklyDigest(scope, actions));
+    toast({ title: "Weekly digest ready", description: "Generated from this week's money, rights and delivery signals." });
+  };
+
+  const exportBackup = () => {
+    downloadFile(
+      `creator-hub-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(state, null, 2),
+      "application/json",
+    );
+    toast({ title: "Backup exported", description: "Your full workspace data, as a JSON file." });
+  };
+
+  const importBackup = (file: File | undefined) => {
+    if (!file) return;
+    setImportError("");
+    const reader = new FileReader();
+    reader.onload = () => {
+      const restored = normalizeBackup(String(reader.result ?? ""));
+      if (!restored) {
+        setImportError("That file isn't a valid Creator Hub backup (version 1 or 2). Nothing was changed.");
+        return;
+      }
+      replaceState(restored);
+      toast({ title: "Backup restored", description: `${restored.workspaces.length} workspace(s) loaded from the file.` });
+    };
+    reader.onerror = () => setImportError("The file couldn't be read. Try again.");
+    reader.readAsText(file);
+  };
+
   const submitConnect = () => {
     if (!connectForm.handle.trim()) {
       setConnectError("Add the channel handle.");
@@ -192,7 +263,7 @@ export default function SettingsPage() {
     <div className="page-wrap">
       <PageHeader
         title="Settings"
-        subtitle="Workspace identity, channels, brand kit and demo controls. Everything stays in this browser."
+        subtitle="Workspace identity, channels, brand kit, support, agent options, automations and data. Everything stays in this browser."
         eyebrow="Workspace"
         actions={
           <Button onClick={saveProfile} disabled={!profileDirty}>
@@ -509,6 +580,49 @@ export default function SettingsPage() {
 
           <Card>
             <CardHeader>
+              <CardTitle subtitle="Donations go through GitHub Sponsors — free, and Creator Hub takes no cut.">
+                Support
+              </CardTitle>
+            </CardHeader>
+            <CardBody className="space-y-3">
+              <p className="flex items-start gap-2 text-[11px] leading-5 text-muted">
+                <Heart className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pink-500" />
+                Your public page (/creator) shows a donate button. Set the GitHub username that receives the
+                sponsorships.
+              </p>
+              <Field label="GitHub Sponsors username" htmlFor="settings-sponsor">
+                <Input
+                  id="settings-sponsor"
+                  value={sponsor}
+                  onChange={(event) => setSponsor(event.target.value)}
+                  placeholder="syedsenterprises"
+                />
+              </Field>
+              {sponsorError ? <p className="text-xs font-medium text-danger">{sponsorError}</p> : null}
+              <div className="flex items-center justify-between gap-2">
+                <a
+                  href={`https://github.com/sponsors/${sponsor.trim() || "syedsenterprises"}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-accent hover:underline"
+                >
+                  github.com/sponsors/{sponsor.trim() || "syedsenterprises"}
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                </a>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={saveSponsor}
+                  disabled={sponsor.trim() === (workspace.sponsorHandle ?? "")}
+                >
+                  <Save className="h-3.5 w-3.5" /> Save
+                </Button>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle subtitle="Everything is simulated, so the demo can be reset cleanly.">Demo controls</CardTitle>
             </CardHeader>
             <CardBody className="space-y-2">
@@ -523,6 +637,142 @@ export default function SettingsPage() {
                 <Database className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 Resetting restores the three seeded workspaces and clears any local edits, claims packets and generated
                 clips.
+              </p>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle subtitle="On-device helpers on the Agent page. They draft text from your data — no keys, no cloud.">
+                Agent options
+              </CardTitle>
+            </CardHeader>
+            <CardBody className="space-y-3.5">
+              <Toggle
+                checked={agentSettings.helpers.dealReply}
+                onChange={(value) => setHelper("dealReply", value)}
+                label="Deal reply drafts"
+                description="Draft replies to brands, tuned to each deal's stage and value."
+              />
+              <Toggle
+                checked={agentSettings.helpers.claimSummary}
+                onChange={(value) => setHelper("claimSummary", value)}
+                label="Claim summaries"
+                description="Plain-language summary of a claim, your position, and the next step."
+              />
+              <Toggle
+                checked={agentSettings.helpers.invoiceReminder}
+                onChange={(value) => setHelper("invoiceReminder", value)}
+                label="Invoice reminders"
+                description="Polite nudges for unpaid or overdue invoices."
+              />
+              <Toggle
+                checked={agentSettings.helpers.contentIdeas}
+                onChange={(value) => setHelper("contentIdeas", value)}
+                label="Content ideas"
+                description="Ideas built from your best-performing work."
+              />
+              <p className="flex items-start gap-2 text-[11px] leading-5 text-muted">
+                <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                The agent never sends anything. Every draft is yours to edit before it goes out.
+              </p>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle subtitle="Built-in rules that watch your workspace. They run when you ask — nothing runs in the background.">
+                Automations
+              </CardTitle>
+            </CardHeader>
+            <CardBody className="space-y-3.5">
+              <Toggle
+                checked={agentSettings.automations.weeklyDigest}
+                onChange={(value) => setAutomation("weeklyDigest", value)}
+                label="Weekly digest"
+                description="Wins, risks and the single most important action this week."
+              />
+              <Toggle
+                checked={agentSettings.automations.overdueInvoices}
+                onChange={(value) => setAutomation("overdueInvoices", value)}
+                label="Overdue invoice watch"
+                description="Flags invoices past their due date in Home and the notification bell."
+              />
+              <Toggle
+                checked={agentSettings.automations.licenseExpiry}
+                onChange={(value) => setAutomation("licenseExpiry", value)}
+                label="License expiry watch"
+                description="Flags licenses expiring within 30 days, and expired ones."
+              />
+              <Toggle
+                checked={agentSettings.automations.claimDeadlines}
+                onChange={(value) => setAutomation("claimDeadlines", value)}
+                label="Claim deadline watch"
+                description="Flags open claims by their response deadline, soonest first."
+              />
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={runDigest}
+                disabled={!agentSettings.automations.weeklyDigest}
+              >
+                <Play className="h-4 w-4" /> Run weekly digest now
+              </Button>
+              {!agentSettings.automations.weeklyDigest ? (
+                <p className="text-[11px] text-muted">Enable the weekly digest automation to run it.</p>
+              ) : null}
+              {digest ? (
+                <div className="space-y-2 rounded-lg border border-line bg-slate-50/60 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Digest</p>
+                  {digest.wins.map((win) => (
+                    <p key={win.title} className="text-xs leading-5 text-slate-700">
+                      <span className="font-semibold text-ink">{win.title}</span> — {win.detail}
+                    </p>
+                  ))}
+                  {digest.risks.map((risk) => (
+                    <p key={risk.id} className="text-xs leading-5 text-slate-700">
+                      <span className="font-semibold text-danger">Risk: </span>
+                      {risk.title} — {risk.detail}
+                    </p>
+                  ))}
+                  {digest.action ? (
+                    <p className="text-xs leading-5 text-slate-700">
+                      <span className="font-semibold text-accent">Next: </span>
+                      {digest.action.title}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle subtitle="Your data lives in this browser. Back it up before clearing site data.">
+                Data
+              </CardTitle>
+            </CardHeader>
+            <CardBody className="space-y-2">
+              <Button variant="secondary" className="w-full" onClick={exportBackup}>
+                <Download className="h-4 w-4" /> Export backup (JSON)
+              </Button>
+              <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50">
+                <Upload className="h-4 w-4" /> Import backup (JSON)
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={(event) => {
+                    importBackup(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+              </label>
+              {importError ? <p className="text-xs font-medium text-danger">{importError}</p> : null}
+              <p className="flex items-start gap-2 text-[11px] leading-5 text-muted">
+                <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Import replaces everything in this browser with the backup file. Version 1 and 2 backups are
+                accepted; older data is migrated, never discarded.
               </p>
             </CardBody>
           </Card>

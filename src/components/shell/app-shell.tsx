@@ -15,6 +15,7 @@ import {
   Handshake,
   Home,
   Library,
+  Link2,
   MoreHorizontal,
   Plus,
   RefreshCw,
@@ -136,7 +137,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
     {
       label: "Create",
-      items: [{ href: "/studio", label: "Repurpose Studio", icon: Scissors, badge: reviewJobs, hint: "jobs ready for review" }],
+      items: [
+        { href: "/studio", label: "Repurpose Studio", icon: Scissors, badge: reviewJobs, hint: "jobs ready for review" },
+        { href: "/links", label: "Links", icon: Link2 },
+        { href: "/agent", label: "Agent", icon: Sparkles },
+      ],
     },
   ];
 
@@ -193,6 +198,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             { href: "/revenue", label: "Revenue", icon: Wallet },
             { href: "/calendar", label: "Calendar", icon: CalendarDays },
             { href: "/claims", label: "Claims", icon: ShieldAlert },
+            { href: "/links", label: "Links", icon: Link2 },
+            { href: "/agent", label: "Agent", icon: Sparkles },
             { href: "/settings", label: "Settings", icon: Settings },
           ].map((item) => {
             const Icon = item.icon;
@@ -471,6 +478,8 @@ function scopeNamePlaceholder(title: string) {
     Claims: "Library & rights",
     Deals: "Business",
     "Repurpose Studio": "Create",
+    Links: "Create",
+    Agent: "Create",
     Settings: "Workspace",
   };
   return map[title] ?? "Creator Hub";

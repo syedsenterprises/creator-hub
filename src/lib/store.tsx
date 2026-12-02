@@ -27,6 +27,7 @@ import type {
   Deliverable,
   Invoice,
   License,
+  LinkCard,
   Platform,
   RepurposeJob,
   RepurposeOutput,
@@ -37,23 +38,79 @@ import type {
 
 const STORAGE_KEY = "creator-hub-demo:v1";
 
+/** Array fields a saved state must have for it to be loadable. `links` is exempt: v1 states predate it. */
+const STATE_ARRAY_KEYS = [
+  "workspaces",
+  "users",
+  "channels",
+  "metrics",
+  "assets",
+  "licenses",
+  "usages",
+  "claims",
+  "claimEvidence",
+  "claimPackets",
+  "deals",
+  "deliverables",
+  "contracts",
+  "invoices",
+  "revenue",
+  "tasks",
+  "ideas",
+  "calendar",
+  "jobs",
+  "outputs",
+  "activities",
+] as const;
+
+/**
+ * Validate and migrate a parsed saved state (localStorage or an imported
+ * backup) to the current version. v1 states gain `links: []` and a default
+ * `sponsorHandle` per workspace instead of being discarded.
+ */
+export function migrateState(parsed: unknown): AppState | null {
+  if (!parsed || typeof parsed !== "object") return null;
+  const candidate = parsed as Partial<AppState> & { version?: unknown };
+  if (candidate.version !== 1 && candidate.version !== 2) return null;
+  if (!Array.isArray(candidate.workspaces) || candidate.workspaces.length === 0) return null;
+  for (const key of STATE_ARRAY_KEYS) {
+    if (!Array.isArray(candidate[key])) return null;
+  }
+  const workspaces = (candidate.workspaces as Workspace[]).map((workspace) => ({
+    ...workspace,
+    sponsorHandle:
+      typeof workspace.sponsorHandle === "string" && workspace.sponsorHandle.trim()
+        ? workspace.sponsorHandle.trim()
+        : "syedsenterprises",
+  }));
+  const state = {
+    ...(candidate as AppState),
+    version: STATE_VERSION,
+    workspaces,
+    links: Array.isArray(candidate.links) ? (candidate.links as LinkCard[]) : [],
+  };
+  if (!workspaces.some((workspace) => workspace.id === state.activeWorkspaceId)) {
+    state.activeWorkspaceId = workspaces[0].id;
+  }
+  return state;
+}
+
+/** Parse an exported backup file and migrate it, or return null when invalid. */
+export function normalizeBackup(raw: string): AppState | null {
+  try {
+    return migrateState(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
 function loadState(): AppState {
   if (typeof window === "undefined") return buildInitialState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as AppState;
-      if (
-        parsed?.version === STATE_VERSION &&
-        Array.isArray(parsed.workspaces) &&
-        parsed.workspaces.length > 0 &&
-        Array.isArray(parsed.assets)
-      ) {
-        if (!parsed.workspaces.some((w) => w.id === parsed.activeWorkspaceId)) {
-          parsed.activeWorkspaceId = parsed.workspaces[0].id;
-        }
-        return parsed;
-      }
+      const migrated = migrateState(JSON.parse(raw));
+      if (migrated) return migrated;
     }
   } catch {
     // Corrupt or unavailable storage — fall back to the deterministic seed.
@@ -180,6 +237,13 @@ interface CreateInvoiceInput {
   paymentMethod: string;
 }
 
+interface AddLinkInput {
+  title: string;
+  url: string;
+  description?: string;
+  platform: Platform;
+}
+
 interface CreateJobInput {
   sourceAssetId: string | null;
   sourceTitle: string;
@@ -248,6 +312,12 @@ interface StoreValue {
   updateCalendarItem: (itemId: string, patch: Partial<CalendarItem>) => void;
   moveCalendarItem: (itemId: string, scheduledAt: string) => void;
   addIdea: (title: string, notes: string, format: string) => void;
+  addLink: (input: AddLinkInput) => string;
+  updateLink: (linkId: string, patch: Partial<LinkCard>) => void;
+  deleteLink: (linkId: string) => void;
+  moveLink: (linkId: string, direction: "up" | "down") => void;
+  recordLinkClick: (linkId: string) => void;
+  replaceState: (next: AppState) => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -1438,6 +1508,103 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const addLink = useCallback((input: AddLinkInput) => {
+    const id = newId("link");
+    setState((prev) => {
+      if (!prev) return prev;
+      const order = prev.links.filter((link) => link.workspaceId === prev.activeWorkspaceId).length;
+      return {
+        ...prev,
+        links: [
+          ...prev.links,
+          {
+            id,
+            workspaceId: prev.activeWorkspaceId,
+            title: input.title,
+            url: input.url,
+            description: input.description ?? "",
+            platform: input.platform,
+            sortOrder: order,
+            visible: true,
+            clickCount: 0,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+    });
+    return id;
+  }, []);
+
+  const updateLink = useCallback((linkId: string, patch: Partial<LinkCard>) => {
+    setState((prev) =>
+      prev
+        ? {
+            ...prev,
+            links: prev.links.map((link) => (link.id === linkId ? { ...link, ...patch } : link)),
+          }
+        : prev,
+    );
+  }, []);
+
+  const deleteLink = useCallback((linkId: string) => {
+    setState((prev) => {
+      if (!prev) return prev;
+      const target = prev.links.find((link) => link.id === linkId);
+      if (!target) return prev;
+      const remaining = prev.links.filter((link) => link.id !== linkId);
+      // Re-number the surviving cards in this workspace so ordering stays gapless.
+      let order = 0;
+      const renumbered = remaining
+        .slice()
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((link) =>
+          link.workspaceId === target.workspaceId ? { ...link, sortOrder: order++ } : link,
+        );
+      return { ...prev, links: renumbered };
+    });
+  }, []);
+
+  const moveLink = useCallback((linkId: string, direction: "up" | "down") => {
+    setState((prev) => {
+      if (!prev) return prev;
+      const target = prev.links.find((link) => link.id === linkId);
+      if (!target) return prev;
+      const siblings = prev.links
+        .filter((link) => link.workspaceId === target.workspaceId)
+        .slice()
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      const index = siblings.findIndex((link) => link.id === linkId);
+      const swapIndex = direction === "up" ? index - 1 : index + 1;
+      if (index < 0 || swapIndex < 0 || swapIndex >= siblings.length) return prev;
+      const orderMap = new Map(siblings.map((link) => [link.id, link.sortOrder]));
+      orderMap.set(siblings[index].id, siblings[swapIndex].sortOrder);
+      orderMap.set(siblings[swapIndex].id, siblings[index].sortOrder);
+      return {
+        ...prev,
+        links: prev.links.map((link) =>
+          orderMap.has(link.id) ? { ...link, sortOrder: orderMap.get(link.id)! } : link,
+        ),
+      };
+    });
+  }, []);
+
+  const recordLinkClick = useCallback((linkId: string) => {
+    setState((prev) =>
+      prev
+        ? {
+            ...prev,
+            links: prev.links.map((link) =>
+              link.id === linkId ? { ...link, clickCount: link.clickCount + 1 } : link,
+            ),
+          }
+        : prev,
+    );
+  }, []);
+
+  const replaceState = useCallback((next: AppState) => {
+    setState(next);
+  }, []);
+
   const scope = useMemo(
     () => (state ? scopeState(state, state.activeWorkspaceId) : null),
     [state],
@@ -1487,6 +1654,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateCalendarItem,
     moveCalendarItem,
     addIdea,
+    addLink,
+    updateLink,
+    deleteLink,
+    moveLink,
+    recordLinkClick,
+    replaceState,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

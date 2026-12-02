@@ -18,6 +18,7 @@ import type {
   Deal,
   Invoice,
   License,
+  LinkCard,
   RevenueEntry,
   RepurposeOutput,
   Workspace,
@@ -43,6 +44,7 @@ export interface Scope {
   jobs: AppState["jobs"];
   outputs: RepurposeOutput[];
   activities: AppState["activities"];
+  links: LinkCard[];
 }
 
 export function scopeState(state: AppState, workspaceId: string): Scope {
@@ -76,6 +78,9 @@ export function scopeState(state: AppState, workspaceId: string): Scope {
     jobs,
     outputs: state.outputs.filter((o) => jobIds.has(o.jobId)),
     activities: state.activities.filter((a) => a.workspaceId === workspace.id),
+    links: (state.links ?? [])
+      .filter((l) => l.workspaceId === workspace.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }
 
