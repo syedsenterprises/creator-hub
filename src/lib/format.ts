@@ -104,7 +104,10 @@ export function toCsv(rows: (string | number | null | undefined)[][]) {
     .map((row) =>
       row
         .map((cell) => {
-          const value = cell === null || cell === undefined ? "" : String(cell);
+          let value = cell === null || cell === undefined ? "" : String(cell);
+          // CSV formula injection (F5, OWASP): neutralise cells that a
+          // spreadsheet would execute as a formula.
+          if (/^[=+\-@\t\r]/.test(value)) value = `'${value}`;
           return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
         })
         .join(","),
