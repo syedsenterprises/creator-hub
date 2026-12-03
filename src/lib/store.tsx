@@ -12,6 +12,12 @@ import {
 import { addDays, set } from "date-fns";
 import { buildInitialState, STATE_VERSION } from "./seed";
 import { buildStarterWorkspace, type StarterBundle, type StarterInput } from "./onboard-seed";
+import {
+  isValidHttpUrl,
+  MAX_BACKUP_BYTES,
+  sanitizeCollections,
+  sanitizeEmail,
+} from "./backup-validation";
 import { scopeState, type Scope } from "./metrics";
 import { computeLicenseStatus, PLATFORMS } from "./domain";
 import { newId } from "./utils";
@@ -38,66 +44,45 @@ import type {
 
 const STORAGE_KEY = "creator-hub-demo:v1";
 
-/** Array fields a saved state must have for it to be loadable. `links` is exempt: v1 states predate it. */
-const STATE_ARRAY_KEYS = [
-  "workspaces",
-  "users",
-  "channels",
-  "metrics",
-  "assets",
-  "licenses",
-  "usages",
-  "claims",
-  "claimEvidence",
-  "claimPackets",
-  "deals",
-  "deliverables",
-  "contracts",
-  "invoices",
-  "revenue",
-  "tasks",
-  "ideas",
-  "calendar",
-  "jobs",
-  "outputs",
-  "activities",
-] as const;
-
 /**
  * Validate and migrate a parsed saved state (localStorage or an imported
  * backup) to the current version. v1 states gain `links: []` and a default
  * `sponsorHandle` per workspace instead of being discarded.
+ *
+ * Security: every item in every collection is shape-checked by
+ * sanitizeCollections (backup-validation.ts). Malformed items are dropped,
+ * non-http(s) link URLs are dropped, sponsor handles are validated with a
+ * fallback to "syedsenterprises", and every collection is capped — so a
+ * crafted backup can no longer brick the app on load (F1), smuggle in
+ * data:/javascript: links (F3, F6), divert donations (F4), or flood the
+ * app with unbounded data (F2).
  */
 export function migrateState(parsed: unknown): AppState | null {
   if (!parsed || typeof parsed !== "object") return null;
   const candidate = parsed as Partial<AppState> & { version?: unknown };
   if (candidate.version !== 1 && candidate.version !== 2) return null;
-  if (!Array.isArray(candidate.workspaces) || candidate.workspaces.length === 0) return null;
-  for (const key of STATE_ARRAY_KEYS) {
-    if (!Array.isArray(candidate[key])) return null;
-  }
-  const workspaces = (candidate.workspaces as Workspace[]).map((workspace) => ({
-    ...workspace,
-    sponsorHandle:
-      typeof workspace.sponsorHandle === "string" && workspace.sponsorHandle.trim()
-        ? workspace.sponsorHandle.trim()
-        : "syedsenterprises",
-  }));
-  const state = {
-    ...(candidate as AppState),
+  const collections = sanitizeCollections(candidate as Record<string, unknown>);
+  if (collections.workspaces.length === 0) return null;
+  const { workspaces } = collections;
+  const activeWorkspaceId =
+    typeof candidate.activeWorkspaceId === "string" &&
+    workspaces.some((workspace) => workspace.id === candidate.activeWorkspaceId)
+      ? candidate.activeWorkspaceId
+      : workspaces[0].id;
+  return {
+    ...collections,
     version: STATE_VERSION,
-    workspaces,
-    links: Array.isArray(candidate.links) ? (candidate.links as LinkCard[]) : [],
+    activeWorkspaceId,
   };
-  if (!workspaces.some((workspace) => workspace.id === state.activeWorkspaceId)) {
-    state.activeWorkspaceId = workspaces[0].id;
-  }
-  return state;
 }
 
-/** Parse an exported backup file and migrate it, or return null when invalid. */
+/**
+ * Parse an exported backup file and migrate it, or return null when invalid.
+ * Files over MAX_BACKUP_BYTES (2 MB) are rejected before parsing (F2).
+ */
 export function normalizeBackup(raw: string): AppState | null {
   try {
+    if (new TextEncoder().encode(raw).length > MAX_BACKUP_BYTES) return null;
     return migrateState(JSON.parse(raw));
   } catch {
     return null;
@@ -700,7 +685,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         workspaceId: prev.activeWorkspaceId,
         brandName: input.brandName,
         contactName: input.contactName,
-        contactEmail: input.contactEmail,
+        // Defence in depth (F6): an invalid contact email becomes "" so the
+        // mailto: link can never carry a ?subject=/&body= injection.
+        contactEmail: sanitizeEmail(input.contactEmail),
         stage: input.stage,
         valueMinor: input.valueMinor,
         currency: "USD",
@@ -1509,6 +1496,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addLink = useCallback((input: AddLinkInput) => {
+    // Defence in depth (F3): the link form already validates, but never
+    // store a non-http(s) URL from any caller.
+    if (!isValidHttpUrl(input.url)) return "";
     const id = newId("link");
     setState((prev) => {
       if (!prev) return prev;
@@ -1536,11 +1526,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateLink = useCallback((linkId: string, patch: Partial<LinkCard>) => {
+    // Defence in depth (F3): never accept a non-http(s) URL via an update.
+    const safePatch: Partial<LinkCard> = { ...patch };
+    if (safePatch.url !== undefined && !isValidHttpUrl(safePatch.url)) {
+      delete safePatch.url;
+    }
     setState((prev) =>
       prev
         ? {
             ...prev,
-            links: prev.links.map((link) => (link.id === linkId ? { ...link, ...patch } : link)),
+            links: prev.links.map((link) => (link.id === linkId ? { ...link, ...safePatch } : link)),
           }
         : prev,
     );

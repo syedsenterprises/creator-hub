@@ -32,6 +32,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input, Select, Field, Toggle } from "@/components/ui/input";
 import { Modal, ConfirmDialog } from "@/components/ui/dialog";
 import { PlatformMark } from "@/components/platform";
+import { MAX_BACKUP_BYTES } from "@/lib/backup-validation";
 import { normalizeBackup, useStore } from "@/lib/store";
 import { loadAgentSettings, saveAgentSettings, type AgentSettings } from "@/lib/agent-settings";
 import { nextActions, weeklyDigest, type Digest } from "@/lib/rules";
@@ -222,6 +223,13 @@ export default function SettingsPage() {
   const importBackup = (file: File | undefined) => {
     if (!file) return;
     setImportError("");
+    // F2: reject oversized backups before reading them into memory.
+    if (file.size > MAX_BACKUP_BYTES) {
+      setImportError(
+        `That backup is ${(file.size / 1024 / 1024).toFixed(1)} MB — backups over 2 MB are rejected. Nothing was changed.`,
+      );
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const restored = normalizeBackup(String(reader.result ?? ""));
@@ -771,8 +779,10 @@ export default function SettingsPage() {
               {importError ? <p className="text-xs font-medium text-danger">{importError}</p> : null}
               <p className="flex items-start gap-2 text-[11px] leading-5 text-muted">
                 <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Import replaces everything in this browser with the backup file. Version 1 and 2 backups are
-                accepted; older data is migrated, never discarded.
+                Import replaces everything in this browser with the backup file. Only import
+                files from people you trust, and never import a backup larger than 2 MB.
+                Version 1 and 2 backups are accepted; items that fail validation are
+                dropped, never stored.
               </p>
             </CardBody>
           </Card>
